@@ -76,13 +76,15 @@ export function hotspotsFromItems(items, pageHeight, scale = SCALE) {
 }
 
 /**
- * Build the hotspot XML document for one page. Byte-compatible with legacy
- * `_create_xml`: same header, tab indentation, and `ltrb="l;t;r;b"` format.
+ * Build the hotspot XML document for one page. Follows the legacy `_create_xml`
+ * format (same header, tab indentation, `ltrb="l;t;r;b"`) and adds the PNG pixel
+ * dimensions as `width`/`height` attributes on the top-level `<drawing>`.
  */
-export function buildXml(drawingName, pngSrc, hotspots) {
+export function buildXml(drawingName, pngSrc, hotspots, pngWidth, pngHeight) {
   let xml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
-    `<drawing name="${xmlEscape(drawingName)}">\n\t<shapes>\n\t\t<page src="${xmlEscape(pngSrc)}">\n`;
+    `<drawing name="${xmlEscape(drawingName)}" width="${pngWidth}" height="${pngHeight}">\n` +
+    `\t<shapes>\n\t\t<page src="${xmlEscape(pngSrc)}">\n`;
   for (const h of hotspots) {
     xml += `\t\t\t<t ltrb="${h.l};${h.t};${h.r};${h.b}">${xmlEscape(h.text)}</t>\n`;
   }

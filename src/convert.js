@@ -123,7 +123,7 @@ export async function convertPdf(file, onProgress) {
       const svg = await renderSvg(page);
       const svgz = await gzip(svg);
       const hotspots = await extractHotspots(page);
-      const xml = buildXml(pageName, `${pageName}.png`, hotspots);
+      const xml = buildXml(pageName, `${pageName}.png`, hotspots, pngWidth, pngHeight);
 
       results.push({
         fileBase,

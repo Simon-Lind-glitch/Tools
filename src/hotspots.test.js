@@ -95,15 +95,21 @@ describe('xmlEscape', () => {
   });
 });
 
-describe('buildXml — byte-compatible with legacy _create_xml', () => {
-  it('produces the legacy header, indentation, and ltrb format', () => {
-    const xml = buildXml('DRAW', 'DRAW.png', [
-      { text: '12', l: 1, t: 2, r: 3, b: 4 },
-      { text: '7', l: 5, t: 6, r: 7, b: 8 },
-    ]);
+describe('buildXml — legacy format plus PNG pixel dimensions', () => {
+  it('matches the legacy header/indentation/ltrb and carries width+height on <drawing>', () => {
+    const xml = buildXml(
+      'DRAW',
+      'DRAW.png',
+      [
+        { text: '12', l: 1, t: 2, r: 3, b: 4 },
+        { text: '7', l: 5, t: 6, r: 7, b: 8 },
+      ],
+      2480,
+      3508
+    );
     const expected =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
-      '<drawing name="DRAW">\n\t<shapes>\n\t\t<page src="DRAW.png">\n' +
+      '<drawing name="DRAW" width="2480" height="3508">\n\t<shapes>\n\t\t<page src="DRAW.png">\n' +
       '\t\t\t<t ltrb="1;2;3;4">12</t>\n' +
       '\t\t\t<t ltrb="5;6;7;8">7</t>\n' +
       '\t\t</page>\n\t</shapes>\n</drawing>';
@@ -111,7 +117,7 @@ describe('buildXml — byte-compatible with legacy _create_xml', () => {
   });
 
   it('escapes the drawing name', () => {
-    const xml = buildXml('A&B', 'a.png', []);
-    expect(xml).toContain('<drawing name="A&amp;B">');
+    const xml = buildXml('A&B', 'a.png', [], 100, 200);
+    expect(xml).toContain('<drawing name="A&amp;B" width="100" height="200">');
   });
 });
