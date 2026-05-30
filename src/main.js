@@ -4,6 +4,7 @@
 import JSZip from 'jszip';
 import { convertPdf } from './convert.js';
 import { wrapIndex } from './navigation.js';
+import { mapLimit } from './pool.js';
 import {
   allFiles,
   resultFiles,
@@ -265,24 +266,34 @@ async function run() {
   current = 0;
   const issues = [];
 
-  for (const entry of entries) {
+  // Process several files at once. The heavy SVG/canvas work still runs on the
+  // main thread, but PDF parsing/text extraction (PDF.js worker) and gzip
+  // overlap across files. Cap concurrency so memory (300-DPI canvases) stays sane.
+  const concurrency = Math.min(4, navigator.hardwareConcurrency || 4);
+
+  const perFile = await mapLimit(entries, concurrency, async (entry) => {
     setStatus(entry, 'Processing…');
     try {
       const { results: pageResults, warnings } = await convertPdf(entry.file, (msg) =>
         setStatus(entry, `Processing… (${msg})`)
       );
-      results.push(...pageResults);
       issues.push(...warnings);
       // A page that produced output but with a warning (e.g. missing SVG) is a
       // partial success, not a failure.
       setStatus(entry, warnings.length > 0 ? 'Done ⚠️' : 'Done ✔️');
+      progress.value += 1;
+      return pageResults;
     } catch (err) {
       console.error(err);
       setStatus(entry, 'Error ❌');
       issues.push(`${entry.file.name}: ${err?.stack || err}`);
+      progress.value += 1;
+      return [];
     }
-    progress.value += 1;
-  }
+  });
+
+  // Flatten in file order (mapLimit preserves it) so the preview is ordered.
+  results = perFile.flat();
 
   if (issues.length > 0) {
     errorText.textContent = issues.join('\n\n');
