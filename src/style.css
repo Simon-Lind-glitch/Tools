@@ -244,6 +244,35 @@ header h1 {
   justify-self: end;
 }
 
+/* Narrow screens: tighten spacing, shrink buttons, and drop the download
+   labels (icons + tooltips remain) so the footer controls stop squishing. */
+@media (max-width: 600px) {
+  .action-bar__inner {
+    padding: 0.6rem 0.75rem;
+    gap: 0.4rem;
+  }
+
+  .action-bar__left,
+  .action-bar__right {
+    gap: 0.4rem;
+  }
+
+  .btn {
+    padding: 0.5rem 0.7rem;
+    font-size: 0.85rem;
+  }
+
+  #downloadOneBtn .btn__label,
+  #downloadAllMainBtn .btn__label {
+    display: none;
+  }
+
+  #downloadOneBtn,
+  #downloadAllMainBtn {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
 /* Progress bar pinned to the top edge of the fixed footer, visible while
    processing no matter where the page is scrolled. */
 .action-bar__progress {
