@@ -134,6 +134,37 @@ header h1 {
   border-bottom: none;
 }
 
+/* Per-file progress: the row background fills left→right as the file converts.
+   --p is the 0..1 fraction (set in JS); the fill color reflects the state. */
+.file-table tbody tr {
+  --p: 0;
+  --fill: rgba(37, 99, 235, 0.16); /* processing → accent */
+  background-image: linear-gradient(var(--fill), var(--fill));
+  background-repeat: no-repeat;
+  background-size: calc(var(--p) * 100%) 100%;
+  transition: background-size 0.35s ease;
+}
+
+.file-table tbody tr.row--done {
+  --fill: rgba(22, 163, 74, 0.16); /* success → green */
+}
+
+.file-table tbody tr.row--error {
+  --fill: rgba(185, 28, 28, 0.14); /* failure → red */
+}
+
+.file-table tbody td {
+  /* sit above the row's gradient fill */
+  position: relative;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-table tbody tr {
+    transition: none;
+  }
+}
+
 .actions {
   display: flex;
   gap: 0.75rem;
@@ -192,6 +223,44 @@ header h1 {
 .btn--sm {
   padding: 0.3rem 0.7rem;
   font-size: 0.85rem;
+}
+
+.table-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}
+
+.page-size {
+  font-size: 0.85rem;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.page-size select {
+  font-size: 0.85rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--fg);
+}
+
+.table-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.page-info {
+  font-size: 0.85rem;
+  color: var(--muted);
+  min-width: 7rem;
+  text-align: center;
 }
 
 /* Fixed translucent action bar pinned to the viewport bottom: primary controls
@@ -391,6 +460,22 @@ header h1 {
   font-size: 0.9rem;
   color: var(--muted);
   margin-bottom: 0.6rem;
+}
+
+.preview__notice {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--danger);
+  background: #fef2f2;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  margin-bottom: 0.6rem;
+}
+
+/* In preview, errors are shown inline per file, so hide the aggregate box. */
+.app--preview .error-box {
+  display: none !important;
 }
 
 .nav-arrow {

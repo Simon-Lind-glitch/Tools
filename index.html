@@ -29,6 +29,19 @@
             <p class="dropzone__hint">Drop PDF files here, or <span class="link">click to select</span></p>
           </section>
 
+          <div id="tableControls" class="table-controls" hidden>
+            <label class="page-size">
+              Show
+              <select id="pageSizeSelect">
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="0">All</option>
+              </select>
+              per page
+            </label>
+          </div>
+
           <table id="fileTable" class="file-table" hidden>
             <thead>
               <tr>
@@ -39,10 +52,17 @@
             </thead>
             <tbody id="fileTableBody"></tbody>
           </table>
+
+          <div id="tablePager" class="table-pager" hidden>
+            <button id="pagePrevBtn" class="btn btn--sm" aria-label="Previous page">&#8249; Prev</button>
+            <span id="pageInfo" class="page-info"></span>
+            <button id="pageNextBtn" class="btn btn--sm" aria-label="Next page">Next &#8250;</button>
+          </div>
         </section>
 
         <section id="preview" class="panel panel--preview" aria-label="Conversion results">
           <div id="previewLabel" class="preview__caption"></div>
+          <div id="previewNotice" class="preview__notice" hidden></div>
           <div id="previewStage" class="preview__stage">
             <div id="previewSlide" class="preview__slide">
               <img id="previewImg" class="preview__img" alt="Rendered drawing" />

@@ -5,6 +5,7 @@ import JSZip from 'jszip';
 import { convertPdf } from './convert.js';
 import { wrapIndex } from './navigation.js';
 import { mapLimit } from './pool.js';
+import { paginate } from './paginate.js';
 import {
   allFiles,
   resultFiles,
@@ -18,6 +19,12 @@ const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('fileInput');
 const fileTable = document.getElementById('fileTable');
 const fileTableBody = document.getElementById('fileTableBody');
+const tableControls = document.getElementById('tableControls');
+const pageSizeSelect = document.getElementById('pageSizeSelect');
+const tablePager = document.getElementById('tablePager');
+const pagePrevBtn = document.getElementById('pagePrevBtn');
+const pageNextBtn = document.getElementById('pageNextBtn');
+const pageInfo = document.getElementById('pageInfo');
 const convertBtn = document.getElementById('convertBtn');
 const clearBtn = document.getElementById('clearBtn');
 const viewResultsBtn = document.getElementById('viewResultsBtn');
@@ -37,6 +44,7 @@ const nextBtn = document.getElementById('nextBtn');
 const previewPrevBtn = document.getElementById('previewPrevBtn');
 const previewNextBtn = document.getElementById('previewNextBtn');
 const previewLabel = document.getElementById('previewLabel');
+const previewNotice = document.getElementById('previewNotice');
 const previewSlide = document.getElementById('previewSlide');
 const previewImg = document.getElementById('previewImg');
 const previewOverlay = document.getElementById('previewOverlay');
@@ -51,9 +59,28 @@ let current = 0;
 /** Object URL backing the currently-shown preview image (revoked on swap). */
 let currentImgUrl = null;
 
+/** File-table pagination state. pageSize 0 = show all. */
+let pageSize = 10;
+let tablePage = 0;
+
 function setStatus(entry, status) {
   entry.status = status;
-  entry.row.querySelector('.status-cell').textContent = status;
+  if (entry.row) entry.row.querySelector('.status-cell').textContent = status;
+}
+
+/** Per-file progress fraction (0..1), painted as the row background fill. */
+function setProgress(entry, fraction) {
+  entry.progress = fraction;
+  if (entry.row) entry.row.style.setProperty('--p', fraction);
+}
+
+/** Row lifecycle: 'pending' | 'processing' | 'done' | 'error' (colors the fill). */
+function setState(entry, state) {
+  entry.state = state;
+  if (entry.row) {
+    entry.row.classList.toggle('row--done', state === 'done');
+    entry.row.classList.toggle('row--error', state === 'error');
+  }
 }
 
 function fileBaseOf(entry) {
@@ -62,7 +89,14 @@ function fileBaseOf(entry) {
 
 function renderTable() {
   fileTableBody.replaceChildren();
-  entries.forEach((entry) => {
+  // Detach all row refs; only the rows on the current page get rebuilt below, so
+  // off-page entries keep updating their stored state without touching the DOM.
+  entries.forEach((e) => (e.row = null));
+
+  const view = paginate(entries, tablePage, pageSize);
+  tablePage = view.page;
+
+  view.items.forEach((entry) => {
     const row = document.createElement('tr');
     const nameCell = document.createElement('td');
     nameCell.textContent = entry.file.name;
@@ -85,10 +119,19 @@ function renderTable() {
     dlCell.append(dlBtn);
 
     row.append(nameCell, statusCell, dlCell);
+    // Restore the progress fill / state so a table re-render doesn't reset it.
+    row.style.setProperty('--p', entry.progress || 0);
+    row.classList.toggle('row--done', entry.state === 'done');
+    row.classList.toggle('row--error', entry.state === 'error');
     fileTableBody.append(row);
     entry.row = row;
   });
   fileTable.hidden = entries.length === 0;
+  tableControls.hidden = entries.length === 0;
+  tablePager.hidden = view.pageCount <= 1;
+  pageInfo.textContent = `Page ${view.page + 1} of ${view.pageCount}`;
+  pagePrevBtn.disabled = view.page === 0;
+  pageNextBtn.disabled = view.page >= view.pageCount - 1;
   convertBtn.disabled = entries.length === 0;
   clearBtn.disabled = entries.length === 0;
   updateFooter();
@@ -126,7 +169,7 @@ function addFiles(fileList) {
     (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
   );
   for (const file of pdfs) {
-    entries.push({ file, status: 'Pending', row: null });
+    entries.push({ file, status: 'Pending', state: 'pending', progress: 0, row: null });
   }
   renderTable();
 }
@@ -216,6 +259,11 @@ function showCurrent() {
   const pageInfo = result.totalPages > 1 ? ` — page ${result.pageNum}/${result.totalPages}` : '';
   previewLabel.textContent =
     `${current + 1} / ${results.length}: ${result.fileBase}${pageInfo} · ${result.hotspots.length} hotspots`;
+
+  // Per-result warning (e.g. SVG missing) shown inline, scoped to this file.
+  const warns = result.warnings || [];
+  previewNotice.textContent = warns.length ? `⚠️ ${warns.join('; ')}` : '';
+  previewNotice.hidden = warns.length === 0;
 
   const single = results.length <= 1;
   prevBtn.disabled = single;
@@ -315,19 +363,29 @@ async function run() {
 
   const perFile = await mapLimit(entries, concurrency, async (entry) => {
     setStatus(entry, 'Processing…');
+    setState(entry, 'processing');
+    setProgress(entry, 0);
     try {
-      const { results: pageResults, warnings } = await convertPdf(entry.file, (msg) =>
-        setStatus(entry, `Processing… (${msg})`)
+      const { results: pageResults, warnings } = await convertPdf(
+        entry.file,
+        (fraction, label) => {
+          setProgress(entry, fraction);
+          setStatus(entry, `Processing… (${label})`);
+        }
       );
       issues.push(...warnings);
       // A page that produced output but with a warning (e.g. missing SVG) is a
       // partial success, not a failure.
       setStatus(entry, warnings.length > 0 ? 'Done ⚠️' : 'Done ✔️');
+      setProgress(entry, 1);
+      setState(entry, 'done');
       progress.value += 1;
       return pageResults;
     } catch (err) {
       console.error(err);
       setStatus(entry, 'Error ❌');
+      setProgress(entry, 1);
+      setState(entry, 'error');
       issues.push(`${entry.file.name}: ${err?.stack || err}`);
       progress.value += 1;
       return [];
@@ -387,6 +445,20 @@ dropzone.addEventListener('drop', (e) => {
 
 convertBtn.addEventListener('click', run);
 clearBtn.addEventListener('click', clearAll);
+
+pageSizeSelect.addEventListener('change', () => {
+  pageSize = parseInt(pageSizeSelect.value, 10) || 0;
+  tablePage = 0;
+  renderTable();
+});
+pagePrevBtn.addEventListener('click', () => {
+  tablePage -= 1;
+  renderTable();
+});
+pageNextBtn.addEventListener('click', () => {
+  tablePage += 1;
+  renderTable();
+});
 
 prevBtn.addEventListener('click', () => step(-1));
 nextBtn.addEventListener('click', () => step(1));

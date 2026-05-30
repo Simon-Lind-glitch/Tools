@@ -125,29 +125,48 @@ export async function convertPdf(file, onProgress) {
 
   const warnings = [];
 
+  // Progress is reported as a 0..1 fraction across all pages' steps so the UI
+  // can show a per-file bar. ~4 steps/page: PNG, SVG, SVGZ, hotspots+XML.
+  const STEPS_PER_PAGE = 4;
+  const totalSteps = totalPages * STEPS_PER_PAGE || 1;
+  let stepsDone = 0;
+  const tick = (label) => onProgress?.(stepsDone / totalSteps, label);
+
   try {
     for (let n = 1; n <= totalPages; n++) {
-      onProgress?.(`page ${n}/${totalPages}`);
+      const label = `page ${n}/${totalPages}`;
+      tick(label);
       const page = await doc.getPage(n);
 
       // Per-page name avoids the legacy bug where every page overwrote name.*
       const pageName = multi ? `${fileBase}_p${n}` : fileBase;
 
       const { blob: png, width: pngWidth, height: pngHeight } = await renderPng(page);
+      stepsDone++;
+      tick(label);
 
       // PDF.js's SVG back-end can throw on some embedded raster images. Don't let
       // that sink the whole page — keep the PNG + XML and just skip the SVG.
       let svg = null;
       let svgz = null;
+      const pageWarnings = [];
       try {
         svg = await renderSvg(page);
-        svgz = await gzip(svg);
       } catch (err) {
-        warnings.push(`${pageName}: SVG could not be generated (${err?.message || err})`);
+        pageWarnings.push(`SVG could not be generated (${err?.message || err})`);
       }
+      warnings.push(...pageWarnings.map((w) => `${pageName}: ${w}`));
+      stepsDone++;
+      tick(label);
+
+      if (svg != null) svgz = await gzip(svg);
+      stepsDone++;
+      tick(label);
 
       const hotspots = await extractHotspots(page);
       const xml = buildXml(pageName, `${pageName}.png`, hotspots, pngWidth, pngHeight);
+      stepsDone++;
+      tick(label);
 
       results.push({
         fileBase,
@@ -161,6 +180,7 @@ export async function convertPdf(file, onProgress) {
         hotspots,
         pngWidth,
         pngHeight,
+        warnings: pageWarnings,
       });
 
       page.cleanup();
