@@ -22,6 +22,7 @@ export function allFiles(results) {
   const files = [];
   for (const r of results) {
     for (const [field, ext] of EXTS) {
+      if (r[field] == null) continue; // asset failed to generate (e.g. SVG)
       files.push({ path: `${r.fileBase}/${r.pageName}.${ext}`, data: r[field] });
     }
   }
@@ -36,7 +37,10 @@ export function allFiles(results) {
  * @returns {Array<{path:string, data:*}>}
  */
 export function resultFiles(r) {
-  return EXTS.map(([field, ext]) => ({ path: `${r.pageName}.${ext}`, data: r[field] }));
+  return EXTS.filter(([field]) => r[field] != null).map(([field, ext]) => ({
+    path: `${r.pageName}.${ext}`,
+    data: r[field],
+  }));
 }
 
 /** Download filename for a single result's zip. */

@@ -259,26 +259,29 @@ async function run() {
 
   results = [];
   current = 0;
-  const errors = [];
+  const issues = [];
 
   for (const entry of entries) {
     setStatus(entry, 'Processing…');
     try {
-      const { results: pageResults } = await convertPdf(entry.file, (msg) =>
+      const { results: pageResults, warnings } = await convertPdf(entry.file, (msg) =>
         setStatus(entry, `Processing… (${msg})`)
       );
       results.push(...pageResults);
-      setStatus(entry, 'Done ✔️');
+      issues.push(...warnings);
+      // A page that produced output but with a warning (e.g. missing SVG) is a
+      // partial success, not a failure.
+      setStatus(entry, warnings.length > 0 ? 'Done (with warnings) ⚠️' : 'Done ✔️');
     } catch (err) {
       console.error(err);
       setStatus(entry, 'Error ❌');
-      errors.push(`${entry.file.name}: ${err?.stack || err}`);
+      issues.push(`${entry.file.name}: ${err?.stack || err}`);
     }
     progress.value += 1;
   }
 
-  if (errors.length > 0) {
-    errorText.textContent = errors.join('\n\n');
+  if (issues.length > 0) {
+    errorText.textContent = issues.join('\n\n');
     errorBox.hidden = false;
   }
 

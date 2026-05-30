@@ -105,11 +105,22 @@ export async function convertPdf(file, onProgress) {
   // fontExtraProperties exposes embedded font binaries on the font objects,
   // which SVGGraphics.embedFonts requires to build @font-face rules. Without it
   // the SVG back-end throws "addFontStyle: No font data available".
-  const doc = await pdfjsLib.getDocument({ data, fontExtraProperties: true }).promise;
+  //
+  // isOffscreenCanvasSupported:false forces images to decode to raw pixel data
+  // instead of ImageBitmaps. The deprecated SVG back-end only handles raw data
+  // (ImageBitmap support was never implemented) and otherwise throws
+  // "bytes is null" when encoding embedded rasters.
+  const doc = await pdfjsLib.getDocument({
+    data,
+    fontExtraProperties: true,
+    isOffscreenCanvasSupported: false,
+  }).promise;
 
   const results = [];
   const totalPages = doc.numPages;
   const multi = totalPages > 1;
+
+  const warnings = [];
 
   try {
     for (let n = 1; n <= totalPages; n++) {
@@ -120,8 +131,18 @@ export async function convertPdf(file, onProgress) {
       const pageName = multi ? `${fileBase}_p${n}` : fileBase;
 
       const { blob: png, width: pngWidth, height: pngHeight } = await renderPng(page);
-      const svg = await renderSvg(page);
-      const svgz = await gzip(svg);
+
+      // PDF.js's SVG back-end can throw on some embedded raster images. Don't let
+      // that sink the whole page — keep the PNG + XML and just skip the SVG.
+      let svg = null;
+      let svgz = null;
+      try {
+        svg = await renderSvg(page);
+        svgz = await gzip(svg);
+      } catch (err) {
+        warnings.push(`${pageName}: SVG could not be generated (${err?.message || err})`);
+      }
+
       const hotspots = await extractHotspots(page);
       const xml = buildXml(pageName, `${pageName}.png`, hotspots, pngWidth, pngHeight);
 
@@ -145,5 +166,5 @@ export async function convertPdf(file, onProgress) {
     await doc.destroy();
   }
 
-  return { fileBase, results };
+  return { fileBase, results, warnings };
 }

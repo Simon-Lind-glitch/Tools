@@ -44,6 +44,24 @@ describe('resultZipName — filename for a single-result download', () => {
   });
 });
 
+describe('asset omission — outputs that failed to generate are skipped', () => {
+  it('resultFiles skips svg/svgz when null (SVG generation failed)', () => {
+    const r = { fileBase: 'A', pageName: 'A', png: 'A-png', svg: null, svgz: null, xml: 'A-xml' };
+    expect(resultFiles(r)).toEqual([
+      { path: 'A.png', data: 'A-png' },
+      { path: 'A.xml', data: 'A-xml' },
+    ]);
+  });
+
+  it('allFiles skips the null assets too', () => {
+    const r = { fileBase: 'A', pageName: 'A', png: 'A-png', svg: null, svgz: null, xml: 'A-xml' };
+    expect(allFiles([r])).toEqual([
+      { path: 'A/A.png', data: 'A-png' },
+      { path: 'A/A.xml', data: 'A-xml' },
+    ]);
+  });
+});
+
 describe('filesForFile — per-file (table row) download', () => {
   it('includes every page of the named file, flat, and excludes other files', () => {
     const results = [
