@@ -44,6 +44,7 @@
         </section>
 
         <section id="preview" class="panel panel--preview" aria-label="Conversion results">
+          <div id="previewLabel" class="preview__caption"></div>
           <div id="previewStage" class="preview__stage">
             <img id="previewImg" class="preview__img" alt="Rendered drawing" />
             <div id="previewOverlay" class="preview__overlay"></div>
@@ -54,19 +55,28 @@
       <div id="actionBar" class="action-bar" hidden>
         <div class="action-bar__inner">
           <div class="action-bar__left">
-            <button id="backBtn" class="btn" hidden>&#9664; Back to upload</button>
+            <button id="backBtn" class="btn" hidden>&#9664; Back</button>
             <button id="clearBtn" class="btn" disabled>Clear</button>
           </div>
 
           <div class="action-bar__center">
             <button id="prevBtn" class="nav-arrow" hidden aria-label="Previous result">&#9664;</button>
-            <span id="previewLabel" class="preview__label"></span>
             <button id="nextBtn" class="nav-arrow" hidden aria-label="Next result">&#9654;</button>
           </div>
 
           <div class="action-bar__right">
-            <button id="downloadOneBtn" class="btn" hidden>Download this (zip)</button>
-            <button id="downloadAllMainBtn" class="btn" hidden>Download all (zip)</button>
+            <button id="downloadOneBtn" class="btn" hidden title="Download this page (zip)">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" />
+              </svg>
+              Download
+            </button>
+            <button id="downloadAllMainBtn" class="btn" hidden title="Download all results (zip)">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7h18v4H3zM5 11v9h14v-9M10 15h4" />
+              </svg>
+              Download All
+            </button>
             <button id="viewResultsBtn" class="btn" hidden>Preview &#9654;</button>
             <button id="convertBtn" class="btn btn--primary" disabled>Create hotspots</button>
           </div>

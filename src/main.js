@@ -103,7 +103,6 @@ function updateFooter() {
   // Center — page navigation (preview only)
   prevBtn.hidden = !preview;
   nextBtn.hidden = !preview;
-  previewLabel.hidden = !preview;
 
   // Right
   downloadOneBtn.hidden = !preview;
