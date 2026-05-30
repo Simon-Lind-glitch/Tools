@@ -26,6 +26,7 @@ const progress = document.getElementById('progress');
 const errorBox = document.getElementById('errorBox');
 const errorText = document.getElementById('errorText');
 
+const appEl = document.querySelector('.app');
 const stage = document.getElementById('stage');
 const inputPanel = document.getElementById('inputPanel');
 const preview = document.getElementById('preview');
@@ -61,6 +62,7 @@ function renderTable() {
     const row = document.createElement('tr');
     const nameCell = document.createElement('td');
     nameCell.textContent = entry.file.name;
+    nameCell.title = entry.file.name; // full name on hover when truncated
     const statusCell = document.createElement('td');
     statusCell.className = 'status-cell';
     statusCell.textContent = entry.status;
@@ -159,12 +161,14 @@ function fitStage() {
 
 function showPreview() {
   stage.classList.add('stage--preview');
+  appEl.classList.add('app--preview'); // collapses the header
   updateFooter();
   fitStage();
 }
 
 function showInput() {
   stage.classList.remove('stage--preview');
+  appEl.classList.remove('app--preview');
   updateFooter();
   fitStage();
 }
@@ -271,7 +275,7 @@ async function run() {
       issues.push(...warnings);
       // A page that produced output but with a warning (e.g. missing SVG) is a
       // partial success, not a failure.
-      setStatus(entry, warnings.length > 0 ? 'Done (with warnings) ⚠️' : 'Done ✔️');
+      setStatus(entry, warnings.length > 0 ? 'Done ⚠️' : 'Done ✔️');
     } catch (err) {
       console.error(err);
       setStatus(entry, 'Error ❌');

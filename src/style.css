@@ -34,6 +34,20 @@ body {
   padding: 2.5rem 1.25rem 6rem;
 }
 
+header {
+  /* overflow:hidden contains child margins so max-height collapse is clean */
+  overflow: hidden;
+  max-height: 200px;
+  transition: max-height 0.45s ease, opacity 0.45s ease, transform 0.45s ease;
+}
+
+/* In preview mode the header slides up and collapses to free vertical space. */
+.app--preview header {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-12px);
+}
+
 header h1 {
   margin: 0 0 0.25rem;
   font-size: 1.75rem;
@@ -77,6 +91,9 @@ header h1 {
 
 .file-table {
   width: 100%;
+  /* Fixed layout: column widths are stable, so changing status text can't make
+     the table jump around as files progress. */
+  table-layout: fixed;
   border-collapse: collapse;
   margin-top: 1.5rem;
   background: var(--card);
@@ -91,6 +108,21 @@ header h1 {
   padding: 0.6rem 0.9rem;
   border-bottom: 1px solid var(--border);
   font-size: 0.95rem;
+  /* Keep every cell to one line; long filenames/statuses truncate. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* File name flexes; Status and Download have stable widths. */
+.file-table th:nth-child(2),
+.file-table td:nth-child(2) {
+  width: 11rem;
+}
+
+.file-table th:nth-child(3),
+.file-table td:nth-child(3) {
+  width: 7rem;
 }
 
 .file-table th {
@@ -212,10 +244,30 @@ header h1 {
   justify-self: end;
 }
 
-progress {
+/* Progress bar pinned to the top edge of the fixed footer, visible while
+   processing no matter where the page is scrolled. */
+.action-bar__progress {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
-  margin-top: 1.5rem;
-  height: 0.6rem;
+  height: 4px;
+  border: none;
+  background: transparent;
+  appearance: none;
+}
+
+.action-bar__progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.action-bar__progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.action-bar__progress::-moz-progress-bar {
+  background: var(--accent);
 }
 
 /* Horizontal sliding stage: the input panel and the preview panel are stacked
