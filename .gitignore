@@ -6,3 +6,5 @@
 /node_modules
 /legacy
 __pycache__
+/.claude
+/skills-lock.json
