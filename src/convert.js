@@ -71,7 +71,10 @@ async function renderPng(page) {
 async function renderSvg(page) {
   const viewport = page.getViewport({ scale: 1 });
   const opList = await page.getOperatorList();
-  const svgGfx = new pdfjsLib.SVGGraphics(page.commonObjs, page.objs);
+  // forceDataSchema:true embeds fonts (and images) as inline base64 data URIs
+  // instead of blob: URLs. blob: URLs die once the SVG is saved/reopened, so the
+  // embedded subset fonts wouldn't load and text rendered as garbled glyphs.
+  const svgGfx = new pdfjsLib.SVGGraphics(page.commonObjs, page.objs, /* forceDataSchema */ true);
   svgGfx.embedFonts = true; // keep text selectable/vector, matching text_as_path=False
   const svgElement = await svgGfx.getSVG(opList, viewport);
   return new XMLSerializer().serializeToString(svgElement);
