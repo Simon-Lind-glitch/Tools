@@ -74,7 +74,11 @@ function renderTable() {
     const dlCell = document.createElement('td');
     const dlBtn = document.createElement('button');
     dlBtn.className = 'btn btn--sm';
-    dlBtn.textContent = 'Download';
+    dlBtn.title = 'Download (zip)';
+    dlBtn.innerHTML =
+      '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" /></svg>' +
+      '<span class="btn__label">Download</span>';
     const fileBase = fileBaseOf(entry);
     dlBtn.disabled = !results.some((r) => r.fileBase === fileBase);
     dlBtn.addEventListener('click', () => downloadFile(fileBase));

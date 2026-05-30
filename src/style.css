@@ -271,6 +271,32 @@ header h1 {
   #downloadAllMainBtn {
     padding: 0.5rem 0.6rem;
   }
+
+  /* Give the filename room: shrink Status/Download columns and make the row
+     download button icon-only. */
+  .file-table th,
+  .file-table td {
+    padding: 0.5rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  .file-table th:nth-child(2),
+  .file-table td:nth-child(2) {
+    width: 6rem;
+  }
+
+  .file-table th:nth-child(3),
+  .file-table td:nth-child(3) {
+    width: 3.25rem;
+  }
+
+  .file-table .btn__label {
+    display: none;
+  }
+
+  .file-table .btn--sm {
+    padding: 0.35rem 0.5rem;
+  }
 }
 
 /* Progress bar pinned to the top edge of the fixed footer, visible while
