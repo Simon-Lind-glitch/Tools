@@ -37,6 +37,7 @@ const nextBtn = document.getElementById('nextBtn');
 const previewPrevBtn = document.getElementById('previewPrevBtn');
 const previewNextBtn = document.getElementById('previewNextBtn');
 const previewLabel = document.getElementById('previewLabel');
+const previewSlide = document.getElementById('previewSlide');
 const previewImg = document.getElementById('previewImg');
 const previewOverlay = document.getElementById('previewOverlay');
 const downloadOneBtn = document.getElementById('downloadOneBtn');
@@ -222,9 +223,42 @@ function showCurrent() {
   fitStage();
 }
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let animating = false;
+
 function step(delta) {
-  current = wrapIndex(current + delta, results.length);
-  showCurrent();
+  if (results.length <= 1 || animating) return;
+
+  if (reducedMotion) {
+    current = wrapIndex(current + delta, results.length);
+    showCurrent();
+    return;
+  }
+
+  const dir = delta > 0 ? 1 : -1; // forward slides content out to the left
+  const dist = 48;
+  animating = true;
+
+  // Phase 1: slide the current page out + fade.
+  previewSlide.style.transition = 'transform 0.16s ease, opacity 0.16s ease';
+  previewSlide.style.transform = `translateX(${-dir * dist}px)`;
+  previewSlide.style.opacity = '0';
+
+  setTimeout(() => {
+    // Swap content while hidden, jump to the opposite side, then slide in.
+    current = wrapIndex(current + delta, results.length);
+    showCurrent();
+    previewSlide.style.transition = 'none';
+    previewSlide.style.transform = `translateX(${dir * dist}px)`;
+    requestAnimationFrame(() => {
+      previewSlide.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+      previewSlide.style.transform = 'translateX(0)';
+      previewSlide.style.opacity = '1';
+      setTimeout(() => {
+        animating = false;
+      }, 200);
+    });
+  }, 160);
 }
 
 // --- Downloads -------------------------------------------------------------

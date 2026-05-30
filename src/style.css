@@ -370,6 +370,14 @@ header h1 {
   overflow: hidden;
 }
 
+/* Slide layer holding the image + overlay; transformed during navigation. */
+.preview__slide {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+  will-change: transform, opacity;
+}
+
 .preview__img {
   display: block;
   width: 100%;
