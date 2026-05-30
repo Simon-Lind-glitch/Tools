@@ -13,6 +13,12 @@
   box-sizing: border-box;
 }
 
+/* The `hidden` attribute must win over any element's `display` (e.g. flex),
+   otherwise display-setting rules silently re-show hidden elements. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -24,7 +30,8 @@ body {
 .app {
   max-width: 720px;
   margin: 0 auto;
-  padding: 2.5rem 1.25rem 4rem;
+  /* Generous bottom padding so the fixed action bar never covers the footer. */
+  padding: 2.5rem 1.25rem 6rem;
 }
 
 header h1 {
@@ -124,8 +131,70 @@ header h1 {
 }
 
 .btn:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* Disabled buttons read as clearly inert/grey rather than a faded accent. */
+.btn:disabled,
+.btn--primary:disabled {
+  background: #e7e9ec;
+  border-color: #dcdfe3;
+  color: #9aa1a9;
+}
+
+.btn--sm {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+/* Fixed translucent action bar pinned to the viewport bottom: primary controls
+   stay reachable no matter how long the file list grows, content scrolls under. */
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* Align the bar's contents with the centered .app content column. Three regions:
+   left / center (nav arrows) / right, so the center group stays truly centered
+   regardless of how wide the side groups are. */
+.action-bar__inner {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.action-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-self: start;
+}
+
+.action-bar__center {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-self: center;
+  min-width: 0;
+}
+
+.action-bar__right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-self: end;
 }
 
 progress {
@@ -134,12 +203,57 @@ progress {
   height: 0.6rem;
 }
 
-.preview {
+/* Horizontal sliding stage: the input panel and the preview panel are stacked
+   in the same box; one slides out left as the other slides in from the right.
+   Stage height animates between the two panels' natural heights (set in JS). */
+.stage {
+  position: relative;
+  overflow: hidden;
+  transition: height 0.45s ease;
+}
+
+.panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  transition: transform 0.45s ease, opacity 0.45s ease;
+}
+
+.panel--input {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.panel--preview {
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
   margin-top: 1.5rem;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--card);
   padding: 1rem;
+}
+
+.stage--preview .panel--input {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage--preview .panel--preview {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Respect users who prefer no motion: cut the slide, keep the swap. */
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .panel {
+    transition: none;
+  }
 }
 
 .preview__bar {
@@ -151,10 +265,13 @@ progress {
 }
 
 .preview__label {
-  min-width: 14rem;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16rem;
 }
 
 .nav-arrow {

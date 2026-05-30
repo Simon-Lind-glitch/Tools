@@ -4,7 +4,13 @@
 import JSZip from 'jszip';
 import { convertPdf } from './convert.js';
 import { wrapIndex } from './navigation.js';
-import { allFiles, resultFiles, resultZipName } from './bundle.js';
+import {
+  allFiles,
+  resultFiles,
+  resultZipName,
+  filesForFile,
+  fileZipName,
+} from './bundle.js';
 import './style.css';
 
 const dropzone = document.getElementById('dropzone');
@@ -13,18 +19,23 @@ const fileTable = document.getElementById('fileTable');
 const fileTableBody = document.getElementById('fileTableBody');
 const convertBtn = document.getElementById('convertBtn');
 const clearBtn = document.getElementById('clearBtn');
+const viewResultsBtn = document.getElementById('viewResultsBtn');
+const actionBar = document.getElementById('actionBar');
+const downloadAllMainBtn = document.getElementById('downloadAllMainBtn');
 const progress = document.getElementById('progress');
 const errorBox = document.getElementById('errorBox');
 const errorText = document.getElementById('errorText');
 
+const stage = document.getElementById('stage');
+const inputPanel = document.getElementById('inputPanel');
 const preview = document.getElementById('preview');
+const backBtn = document.getElementById('backBtn');
 const prevBtn = document.getElementById('prevBtn');
 const nextBtn = document.getElementById('nextBtn');
 const previewLabel = document.getElementById('previewLabel');
 const previewImg = document.getElementById('previewImg');
 const previewOverlay = document.getElementById('previewOverlay');
 const downloadOneBtn = document.getElementById('downloadOneBtn');
-const downloadAllBtn = document.getElementById('downloadAllBtn');
 
 /** @type {Array<{file:File, status:string, row:HTMLTableRowElement}>} */
 let entries = [];
@@ -40,6 +51,10 @@ function setStatus(entry, status) {
   entry.row.querySelector('.status-cell').textContent = status;
 }
 
+function fileBaseOf(entry) {
+  return entry.file.name.replace(/\.pdf$/i, '');
+}
+
 function renderTable() {
   fileTableBody.replaceChildren();
   entries.forEach((entry) => {
@@ -49,13 +64,52 @@ function renderTable() {
     const statusCell = document.createElement('td');
     statusCell.className = 'status-cell';
     statusCell.textContent = entry.status;
-    row.append(nameCell, statusCell);
+
+    const dlCell = document.createElement('td');
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'btn btn--sm';
+    dlBtn.textContent = 'Download';
+    const fileBase = fileBaseOf(entry);
+    dlBtn.disabled = !results.some((r) => r.fileBase === fileBase);
+    dlBtn.addEventListener('click', () => downloadFile(fileBase));
+    dlCell.append(dlBtn);
+
+    row.append(nameCell, statusCell, dlCell);
     fileTableBody.append(row);
     entry.row = row;
   });
   fileTable.hidden = entries.length === 0;
   convertBtn.disabled = entries.length === 0;
   clearBtn.disabled = entries.length === 0;
+  updateFooter();
+  if (!inPreview()) fitStage();
+}
+
+/**
+ * The footer persists across both views; its buttons swap by mode:
+ *   upload  → [Clear]                       [Download all · Preview ▶ · Create hotspots]
+ *   preview → [◀ Back to upload]  ◀ label ▶  [Download this · Download all]
+ * Download all / Preview appear only once there are results.
+ */
+function updateFooter() {
+  const has = results.length > 0;
+  const preview = inPreview();
+  actionBar.hidden = entries.length === 0; // visible in both modes while files exist
+
+  // Left
+  backBtn.hidden = !preview;
+  clearBtn.hidden = preview;
+
+  // Center — page navigation (preview only)
+  prevBtn.hidden = !preview;
+  nextBtn.hidden = !preview;
+  previewLabel.hidden = !preview;
+
+  // Right
+  downloadOneBtn.hidden = !preview;
+  downloadAllMainBtn.hidden = !has;
+  viewResultsBtn.hidden = preview || !has;
+  convertBtn.hidden = preview;
 }
 
 function addFiles(fileList) {
@@ -73,7 +127,7 @@ function clearAll() {
   results = [];
   current = 0;
   renderTable();
-  preview.hidden = true;
+  showInput();
   if (currentImgUrl) {
     URL.revokeObjectURL(currentImgUrl);
     currentImgUrl = null;
@@ -92,6 +146,28 @@ function triggerDownload(blob, filename) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+// --- Stage (sliding panels) -------------------------------------------------
+
+const inPreview = () => stage.classList.contains('stage--preview');
+
+/** Size the stage to whichever panel is showing so the height animates too. */
+function fitStage() {
+  const panel = inPreview() ? preview : inputPanel;
+  stage.style.height = `${panel.offsetHeight}px`;
+}
+
+function showPreview() {
+  stage.classList.add('stage--preview');
+  updateFooter();
+  fitStage();
+}
+
+function showInput() {
+  stage.classList.remove('stage--preview');
+  updateFooter();
+  fitStage();
 }
 
 // --- Preview ---------------------------------------------------------------
@@ -133,6 +209,9 @@ function showCurrent() {
   const single = results.length <= 1;
   prevBtn.disabled = single;
   nextBtn.disabled = single;
+
+  // Height depends on the (async-loading) image; refit now and again on load.
+  fitStage();
 }
 
 function step(delta) {
@@ -160,6 +239,12 @@ function downloadAll() {
   zipAndDownload(allFiles(results), 'hotspots.zip');
 }
 
+function downloadFile(fileBase) {
+  const files = filesForFile(results, fileBase);
+  if (files.length === 0) return;
+  zipAndDownload(files, fileZipName(fileBase));
+}
+
 // --- Conversion ------------------------------------------------------------
 
 async function run() {
@@ -169,7 +254,6 @@ async function run() {
   clearBtn.disabled = true;
   errorBox.hidden = true;
   errorText.textContent = '';
-  preview.hidden = true;
   progress.hidden = false;
   progress.value = 0;
   progress.max = entries.length;
@@ -199,10 +283,13 @@ async function run() {
     errorBox.hidden = false;
   }
 
-  if (results.length > 0) {
-    preview.hidden = false;
-    showCurrent();
-  }
+  // Re-render so each row's Download button reflects its now-available results.
+  renderTable();
+  updateFooter();
+
+  // Stay on the upload view; prep the preview so the "Preview ▶" button is
+  // ready, but let the user choose when to slide over.
+  if (results.length > 0) showCurrent();
 
   convertBtn.disabled = false;
   clearBtn.disabled = false;
@@ -244,12 +331,28 @@ clearBtn.addEventListener('click', clearAll);
 
 prevBtn.addEventListener('click', () => step(-1));
 nextBtn.addEventListener('click', () => step(1));
-// Arrow-key navigation when the preview is visible.
+// Arrow-key navigation when the preview is showing.
 document.addEventListener('keydown', (e) => {
-  if (preview.hidden) return;
+  if (!inPreview()) return;
   if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === 'ArrowRight') step(1);
 });
 
+backBtn.addEventListener('click', showInput);
+viewResultsBtn.addEventListener('click', showPreview);
+downloadAllMainBtn.addEventListener('click', downloadAll);
 downloadOneBtn.addEventListener('click', downloadOne);
-downloadAllBtn.addEventListener('click', downloadAll);
+
+// The preview image loads asynchronously; refit the stage once it has dimensions.
+previewImg.addEventListener('load', () => {
+  if (inPreview()) fitStage();
+});
+
+// Keep the stage height correct when the viewport (and thus panel height) changes.
+window.addEventListener('resize', fitStage);
+
+// Establish the initial stage height now (module scripts run after the DOM is
+// parsed, so the input panel already has a measurable height) and again once
+// fonts/images settle on full load.
+fitStage();
+window.addEventListener('load', fitStage);

@@ -43,3 +43,20 @@ export function resultFiles(r) {
 export function resultZipName(r) {
   return `${r.pageName}.zip`;
 }
+
+/**
+ * File list for one source file's zip (a table-row download): every page of
+ * that file, flat (page names are already unique across pages).
+ *
+ * @param {Array<{fileBase:string}>} results
+ * @param {string} fileBase
+ * @returns {Array<{path:string, data:*}>}
+ */
+export function filesForFile(results, fileBase) {
+  return results.filter((r) => r.fileBase === fileBase).flatMap(resultFiles);
+}
+
+/** Download filename for a per-file zip. */
+export function fileZipName(fileBase) {
+  return `${fileBase}.zip`;
+}

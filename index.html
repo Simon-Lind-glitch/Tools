@@ -16,51 +16,62 @@
         </p>
       </header>
 
-      <section
-        id="dropzone"
-        class="dropzone"
-        tabindex="0"
-        role="button"
-        aria-label="Select or drop PDF files"
-      >
-        <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden />
-        <p class="dropzone__hint">Drop PDF files here, or <span class="link">click to select</span></p>
-      </section>
+      <div id="stage" class="stage">
+        <section id="inputPanel" class="panel panel--input">
+          <section
+            id="dropzone"
+            class="dropzone"
+            tabindex="0"
+            role="button"
+            aria-label="Select or drop PDF files"
+          >
+            <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden />
+            <p class="dropzone__hint">Drop PDF files here, or <span class="link">click to select</span></p>
+          </section>
 
-      <table id="fileTable" class="file-table" hidden>
-        <thead>
-          <tr>
-            <th>File</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="fileTableBody"></tbody>
-      </table>
+          <table id="fileTable" class="file-table" hidden>
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Status</th>
+                <th>Download</th>
+              </tr>
+            </thead>
+            <tbody id="fileTableBody"></tbody>
+          </table>
 
-      <div class="actions">
-        <button id="convertBtn" class="btn btn--primary" disabled>Create hotspots</button>
-        <button id="clearBtn" class="btn" disabled>Clear</button>
+          <progress id="progress" value="0" max="1" hidden></progress>
+        </section>
+
+        <section id="preview" class="panel panel--preview" aria-label="Conversion results">
+          <div id="previewStage" class="preview__stage">
+            <img id="previewImg" class="preview__img" alt="Rendered drawing" />
+            <div id="previewOverlay" class="preview__overlay"></div>
+          </div>
+        </section>
       </div>
 
-      <progress id="progress" value="0" max="1" hidden></progress>
+      <div id="actionBar" class="action-bar" hidden>
+        <div class="action-bar__inner">
+          <div class="action-bar__left">
+            <button id="backBtn" class="btn" hidden>&#9664; Back to upload</button>
+            <button id="clearBtn" class="btn" disabled>Clear</button>
+          </div>
 
-      <section id="preview" class="preview" hidden aria-label="Conversion results">
-        <div class="preview__bar">
-          <button id="prevBtn" class="nav-arrow" aria-label="Previous result">&#9664;</button>
-          <span id="previewLabel" class="preview__label"></span>
-          <button id="nextBtn" class="nav-arrow" aria-label="Next result">&#9654;</button>
-        </div>
+          <div class="action-bar__center">
+            <button id="prevBtn" class="nav-arrow" hidden aria-label="Previous result">&#9664;</button>
+            <span id="previewLabel" class="preview__label"></span>
+            <button id="nextBtn" class="nav-arrow" hidden aria-label="Next result">&#9654;</button>
+          </div>
 
-        <div id="previewStage" class="preview__stage">
-          <img id="previewImg" class="preview__img" alt="Rendered drawing" />
-          <div id="previewOverlay" class="preview__overlay"></div>
+          <div class="action-bar__right">
+            <button id="downloadOneBtn" class="btn" hidden>Download this (zip)</button>
+            <button id="downloadAllMainBtn" class="btn" hidden>Download all (zip)</button>
+            <button id="viewResultsBtn" class="btn" hidden>Preview &#9654;</button>
+            <button id="convertBtn" class="btn btn--primary" disabled>Create hotspots</button>
+          </div>
         </div>
-
-        <div class="preview__downloads">
-          <button id="downloadOneBtn" class="btn">Download this (zip)</button>
-          <button id="downloadAllBtn" class="btn btn--primary">Download all (zip)</button>
-        </div>
-      </section>
+      </div>
 
       <details id="errorBox" class="error-box" hidden>
         <summary>Errors</summary>

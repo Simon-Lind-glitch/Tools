@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allFiles, resultFiles, resultZipName } from './bundle.js';
+import { allFiles, resultFiles, resultZipName, filesForFile, fileZipName } from './bundle.js';
 
 // Minimal result-shaped fixtures; data payloads are just markers here since
 // allFiles only arranges paths, it doesn't transform the bytes.
@@ -41,5 +41,32 @@ describe('resultFiles — single-result zip layout (flat, no folder)', () => {
 describe('resultZipName — filename for a single-result download', () => {
   it('is the page name with a .zip extension', () => {
     expect(resultZipName(result('DRAW', 'DRAW_p2'))).toBe('DRAW_p2.zip');
+  });
+});
+
+describe('filesForFile — per-file (table row) download', () => {
+  it('includes every page of the named file, flat, and excludes other files', () => {
+    const results = [
+      result('A', 'A_p1'),
+      result('A', 'A_p2'),
+      result('B', 'B'),
+    ];
+    const files = filesForFile(results, 'A');
+    expect(files).toEqual([
+      { path: 'A_p1.png', data: 'A_p1-png' },
+      { path: 'A_p1.svg', data: 'A_p1-svg' },
+      { path: 'A_p1.svgz', data: 'A_p1-svgz' },
+      { path: 'A_p1.xml', data: 'A_p1-xml' },
+      { path: 'A_p2.png', data: 'A_p2-png' },
+      { path: 'A_p2.svg', data: 'A_p2-svg' },
+      { path: 'A_p2.svgz', data: 'A_p2-svgz' },
+      { path: 'A_p2.xml', data: 'A_p2-xml' },
+    ]);
+  });
+});
+
+describe('fileZipName — filename for a per-file download', () => {
+  it('is the file base with a .zip extension', () => {
+    expect(fileZipName('A')).toBe('A.zip');
   });
 });
