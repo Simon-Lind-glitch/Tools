@@ -1,0 +1,149 @@
+// Core PDF -> PNG + SVG + XML conversion, ported from the legacy PyMuPDF tool.
+//
+// Legacy behaviour we mirror (see pdf_util.py / image_util.py):
+//   PNG  - page rendered at 300 DPI (scale = 300/72), saved as image/png.
+//          Legacy also palette-quantized to 64 colors (PIL); not yet ported.
+//   XML  - numeric callouts (str all-digits, length < 4) with bounding boxes
+//          in PNG pixel coords, ltrb = "left;top;right;bottom".
+//   SVG  - vector render at native scale (legacy used fitz.Identity), plus a
+//          gzipped .svgz copy.
+//
+// Legacy multi-page bug (last page overwrites the rest) is fixed here by
+// suffixing per-page output when a PDF has more than one page.
+
+import * as pdfjsLib from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url';
+
+import { SCALE, hotspotsFromItems, buildXml } from './hotspots.js';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+
+/** gzip a string in-browser via CompressionStream, returning a Uint8Array. */
+async function gzip(str) {
+  const cs = new CompressionStream('gzip');
+  const writer = cs.writable.getWriter();
+  writer.write(new TextEncoder().encode(str));
+  writer.close();
+  const buf = await new Response(cs.readable).arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+/**
+ * Extract numeric hotspots from a page's text content. The numeric/bbox rules
+ * live in hotspots.js (hotspotsFromItems) so they can be unit-tested in Node.
+ *
+ * @returns {Promise<Array<{text:string,l:number,t:number,r:number,b:number}>>}
+ */
+async function extractHotspots(page) {
+  const textContent = await page.getTextContent();
+  const pageHeight = page.getViewport({ scale: 1 }).height; // points, y-up origin
+  return hotspotsFromItems(textContent.items, pageHeight);
+}
+
+/**
+ * Render a page to a PNG at 300 DPI.
+ * @returns {Promise<{blob:Blob, width:number, height:number}>} pixel dims match
+ *   the hotspot bbox coordinate space, so the preview overlay can scale to them.
+ */
+async function renderPng(page) {
+  const viewport = page.getViewport({ scale: SCALE });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  const ctx = canvas.getContext('2d');
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  const { width, height } = canvas;
+  // Free the backing store proactively (large drawings at 300 DPI are heavy).
+  canvas.width = canvas.height = 0;
+  if (!blob) {
+    // Browsers silently return null from toBlob when the canvas exceeds their
+    // max area (~268 MP in Chrome). A large-format drawing at 300 DPI can hit it.
+    throw new Error(
+      `PNG encode failed at ${width}×${height}px (${(width * height / 1e6).toFixed(0)} MP) ` +
+        `— canvas likely exceeds the browser's max size.`
+    );
+  }
+  return { blob, width, height };
+}
+
+/** Render a page to an SVG string at native (1:1) scale. */
+async function renderSvg(page) {
+  const viewport = page.getViewport({ scale: 1 });
+  const opList = await page.getOperatorList();
+  const svgGfx = new pdfjsLib.SVGGraphics(page.commonObjs, page.objs);
+  svgGfx.embedFonts = true; // keep text selectable/vector, matching text_as_path=False
+  const svgElement = await svgGfx.getSVG(opList, viewport);
+  return new XMLSerializer().serializeToString(svgElement);
+}
+
+/**
+ * @typedef {Object} PageResult
+ * @property {string} fileBase   source PDF name without extension
+ * @property {string} pageName   per-page base name (suffixed when multi-page)
+ * @property {number} pageNum
+ * @property {number} totalPages
+ * @property {Blob} png
+ * @property {string} svg
+ * @property {Uint8Array} svgz
+ * @property {string} xml
+ * @property {Array<{text:string,l:number,t:number,r:number,b:number}>} hotspots
+ * @property {number} pngWidth   PNG pixel width (= hotspot coordinate space)
+ * @property {number} pngHeight
+ */
+
+/**
+ * Convert one PDF file into one result object per page.
+ *
+ * @param {File|Blob} file
+ * @param {(msg:string)=>void} [onProgress] per-page status callback
+ * @returns {Promise<{fileBase:string, results:PageResult[]}>}
+ */
+export async function convertPdf(file, onProgress) {
+  const fileBase = (file.name || 'drawing').replace(/\.pdf$/i, '');
+  const data = new Uint8Array(await file.arrayBuffer());
+  // fontExtraProperties exposes embedded font binaries on the font objects,
+  // which SVGGraphics.embedFonts requires to build @font-face rules. Without it
+  // the SVG back-end throws "addFontStyle: No font data available".
+  const doc = await pdfjsLib.getDocument({ data, fontExtraProperties: true }).promise;
+
+  const results = [];
+  const totalPages = doc.numPages;
+  const multi = totalPages > 1;
+
+  try {
+    for (let n = 1; n <= totalPages; n++) {
+      onProgress?.(`page ${n}/${totalPages}`);
+      const page = await doc.getPage(n);
+
+      // Per-page name avoids the legacy bug where every page overwrote name.*
+      const pageName = multi ? `${fileBase}_p${n}` : fileBase;
+
+      const { blob: png, width: pngWidth, height: pngHeight } = await renderPng(page);
+      const svg = await renderSvg(page);
+      const svgz = await gzip(svg);
+      const hotspots = await extractHotspots(page);
+      const xml = buildXml(pageName, `${pageName}.png`, hotspots);
+
+      results.push({
+        fileBase,
+        pageName,
+        pageNum: n,
+        totalPages,
+        png,
+        svg,
+        svgz,
+        xml,
+        hotspots,
+        pngWidth,
+        pngHeight,
+      });
+
+      page.cleanup();
+    }
+  } finally {
+    await doc.destroy();
+  }
+
+  return { fileBase, results };
+}

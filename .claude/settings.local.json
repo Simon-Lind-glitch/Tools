@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm -v)",
+      "Bash(npm ls *)",
+      "Bash(mkdir -p legacy && mv main.py gui_components.py pdf_util.py image_util.py lang_util.py main.spec \"Hotspot tool.spec\" build.bat requirements.txt theme legacy/ && mv *.py:Zone.Identifier *.spec:Zone.Identifier build.bat:Zone.Identifier requirements.txt:Zone.Identifier legacy/ 2>/dev/null; echo \"---root now---\" && ls -1 && echo \"---legacy now---\" && ls -1 legacy/)",
+      "Bash(npm install *)",
+      "Bash(npm test *)"
+    ],
+    "additionalDirectories": [
+      "/workspaces/pdf_miner"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+/venv
+/test
+/dist
+/build
+/.idea
+/node_modules
+/legacy
+__pycache__

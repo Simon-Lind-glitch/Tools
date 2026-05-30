@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hotspot Tool</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1>Hotspot Tool</h1>
+        <p class="subtitle">
+          Convert PDF drawings to <strong>PNG</strong> + <strong>SVG</strong> +
+          <strong>XML</strong> hotspots — entirely in your browser. Nothing is uploaded.
+        </p>
+      </header>
+
+      <section
+        id="dropzone"
+        class="dropzone"
+        tabindex="0"
+        role="button"
+        aria-label="Select or drop PDF files"
+      >
+        <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden />
+        <p class="dropzone__hint">Drop PDF files here, or <span class="link">click to select</span></p>
+      </section>
+
+      <table id="fileTable" class="file-table" hidden>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="fileTableBody"></tbody>
+      </table>
+
+      <div class="actions">
+        <button id="convertBtn" class="btn btn--primary" disabled>Create hotspots</button>
+        <button id="clearBtn" class="btn" disabled>Clear</button>
+      </div>
+
+      <progress id="progress" value="0" max="1" hidden></progress>
+
+      <section id="preview" class="preview" hidden aria-label="Conversion results">
+        <div class="preview__bar">
+          <button id="prevBtn" class="nav-arrow" aria-label="Previous result">&#9664;</button>
+          <span id="previewLabel" class="preview__label"></span>
+          <button id="nextBtn" class="nav-arrow" aria-label="Next result">&#9654;</button>
+        </div>
+
+        <div id="previewStage" class="preview__stage">
+          <img id="previewImg" class="preview__img" alt="Rendered drawing" />
+          <div id="previewOverlay" class="preview__overlay"></div>
+        </div>
+
+        <div class="preview__downloads">
+          <button id="downloadOneBtn" class="btn">Download this (zip)</button>
+          <button id="downloadAllBtn" class="btn btn--primary">Download all (zip)</button>
+        </div>
+      </section>
+
+      <details id="errorBox" class="error-box" hidden>
+        <summary>Errors</summary>
+        <pre id="errorText"></pre>
+      </details>
+
+      <footer>
+        <p>
+          Runs 100% client-side via
+          <a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noreferrer">PDF.js</a>.
+          Output per page: <code>name.png</code>, <code>name.svg</code>, <code>name.svgz</code>,
+          <code>name.xml</code>.
+        </p>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
