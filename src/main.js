@@ -34,6 +34,8 @@ const preview = document.getElementById('preview');
 const backBtn = document.getElementById('backBtn');
 const prevBtn = document.getElementById('prevBtn');
 const nextBtn = document.getElementById('nextBtn');
+const previewPrevBtn = document.getElementById('previewPrevBtn');
+const previewNextBtn = document.getElementById('previewNextBtn');
 const previewLabel = document.getElementById('previewLabel');
 const previewImg = document.getElementById('previewImg');
 const previewOverlay = document.getElementById('previewOverlay');
@@ -213,6 +215,8 @@ function showCurrent() {
   const single = results.length <= 1;
   prevBtn.disabled = single;
   nextBtn.disabled = single;
+  previewPrevBtn.disabled = single;
+  previewNextBtn.disabled = single;
 
   // Height depends on the (async-loading) image; refit now and again on load.
   fitStage();
@@ -348,6 +352,8 @@ clearBtn.addEventListener('click', clearAll);
 
 prevBtn.addEventListener('click', () => step(-1));
 nextBtn.addEventListener('click', () => step(1));
+previewPrevBtn.addEventListener('click', () => step(-1));
+previewNextBtn.addEventListener('click', () => step(1));
 // Arrow-key navigation when the preview is showing.
 document.addEventListener('keydown', (e) => {
   if (!inPreview()) return;

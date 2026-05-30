@@ -384,6 +384,48 @@ header h1 {
   pointer-events: none;
 }
 
+/* Navigation arrows overlaid on the left/right edges of the preview image. */
+.preview__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.18);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, opacity 0.2s;
+}
+
+.preview__nav--prev {
+  left: 0.75rem;
+}
+
+.preview__nav--next {
+  right: 0.75rem;
+}
+
+.preview__nav:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #fff;
+}
+
+/* Single result → no navigation; hide the overlay arrows entirely. */
+.preview__nav:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .hotspot-box {
   position: absolute;
   border: 1px solid rgba(220, 38, 38, 0.9);
