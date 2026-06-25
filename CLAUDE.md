@@ -26,9 +26,15 @@ never leave the browser.
 Pipeline mapping (browser ⟵ legacy):
 - **PNG** — render page to canvas at 300 DPI (`scale = 300/72`), `canvas.toBlob('image/png')`.
   Legacy also palette-quantized to 64 colors (PIL); not yet ported.
-- **SVG** — `SVGGraphics.getSVG(operatorList, viewport)`, serialized to string. Legacy used
-  `scour` to minify; the regex quote-escaping hack in `image_util.py` is not needed with
-  `XMLSerializer` output.
+- **SVG** — `OutlineSVGGraphics.getSVG(operatorList, viewport)` (a `SVGGraphics` subclass in
+  `src/svgOutline.js`), serialized to string. All text is converted to vector `<path>`
+  outlines instead of `<text>` backed by a base64 `@font-face` subset — the stock back-end's
+  subset font (glyphs addressed through Private Use Area codepoints) made downstream SVG
+  rasterizers fail on preview generation, and outlines drop the font dependency entirely. This
+  requires `getDocument({ disableFontFace: true })` so the worker emits per-glyph outline data
+  (`<loadedName>_path_<char>`) that `font.getPathGenerator` reads. Output is emitted in the
+  default SVG namespace (no `svg:` prefixes). Legacy used `scour` to minify; the regex
+  quote-escaping hack in `image_util.py` is not needed with `XMLSerializer` output.
 - **XML hotspots** — `page.getTextContent()`; keep only tokens where `str` is all digits and
   length < 4; bbox in PNG pixel coords (`ltrb`). PDF.js gives per-run text items (not
   per-word like PyMuPDF's `get_text_words`), so multi-token runs are split with proportional
@@ -47,8 +53,11 @@ Output layout per file (mirrors legacy): `name/name.png`, `name/name.svg`, `name
   bbox scaling, proportional run-splitting, XML serialization). No PDF.js/DOM imports, so it
   is unit-testable in Node. This is the module that must stay byte-compatible with the legacy
   Python; pin behavior here with tests before changing it.
-- `src/convert.js` — PDF.js orchestration: render PNG (300 DPI), SVG (`SVGGraphics`, native
-  scale) + gzipped svgz, and call `hotspotsFromItems` / `buildXml` from `hotspots.js`.
+- `src/convert.js` — PDF.js orchestration: render PNG (300 DPI), SVG (`OutlineSVGGraphics`,
+  native scale) + gzipped svgz, and call `hotspotsFromItems` / `buildXml` from `hotspots.js`.
+- `src/svgOutline.js` — `OutlineSVGGraphics`, a `SVGGraphics` subclass that draws text as
+  vector `<path>` outlines (no embedded font) in the default SVG namespace. PDF.js-internal
+  and DOM-bound, so verify in the browser rather than unit tests.
 - `src/main.js` — UI wiring (dropzone, file table, progress, JSZip download bundle).
 - `src/style.css` — styles, imported by `main.js`.
 

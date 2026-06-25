@@ -15,6 +15,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url';
 
 import { SCALE, hotspotsFromItems, buildXml } from './hotspots.js';
+import { OutlineSVGGraphics } from './svgOutline.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -71,11 +72,16 @@ async function renderPng(page) {
 async function renderSvg(page) {
   const viewport = page.getViewport({ scale: 1 });
   const opList = await page.getOperatorList();
-  // forceDataSchema:true embeds fonts (and images) as inline base64 data URIs
-  // instead of blob: URLs. blob: URLs die once the SVG is saved/reopened, so the
-  // embedded subset fonts wouldn't load and text rendered as garbled glyphs.
-  const svgGfx = new pdfjsLib.SVGGraphics(page.commonObjs, page.objs, /* forceDataSchema */ true);
-  svgGfx.embedFonts = true; // keep text selectable/vector, matching text_as_path=False
+  // OutlineSVGGraphics converts all text to vector <path> outlines (using the
+  // font's own glyph data) instead of emitting <text> backed by a base64
+  // @font-face subset. That subset font, with glyphs mapped through Private Use
+  // Area codepoints, is what made downstream SVG rasterizers fail on preview
+  // generation — outlines remove the font dependency entirely. It also emits
+  // everything in the default SVG namespace (no svg: prefixes).
+  //
+  // forceDataSchema:true still inlines any *raster images* as base64 data URIs
+  // instead of blob: URLs, which die once the SVG is saved/reopened.
+  const svgGfx = new OutlineSVGGraphics(page.commonObjs, page.objs, /* forceDataSchema */ true);
   const svgElement = await svgGfx.getSVG(opList, viewport);
   return new XMLSerializer().serializeToString(svgElement);
 }
@@ -105,9 +111,15 @@ async function renderSvg(page) {
 export async function convertPdf(file, onProgress) {
   const fileBase = (file.name || 'drawing').replace(/\.pdf$/i, '');
   const data = new Uint8Array(await file.arrayBuffer());
-  // fontExtraProperties exposes embedded font binaries on the font objects,
-  // which SVGGraphics.embedFonts requires to build @font-face rules. Without it
-  // the SVG back-end throws "addFontStyle: No font data available".
+  // disableFontFace:true makes the worker emit per-glyph outline objects
+  // ("<loadedName>_path_<char>") alongside the operator list. OutlineSVGGraphics
+  // reads those via font.getPathGenerator to draw text as vector <path>s, so no
+  // @font-face subset is embedded in the SVG. (It also stops PDF.js installing
+  // FontFace objects in the document, which we don't need here.)
+  //
+  // fontExtraProperties exposes the embedded font binary on each font object;
+  // OutlineSVGGraphics checks font.data to decide whether outline data exists
+  // (and falls back to plain <text> for non-embedded fonts).
   //
   // isOffscreenCanvasSupported:false forces images to decode to raw pixel data
   // instead of ImageBitmaps. The deprecated SVG back-end only handles raw data
@@ -115,6 +127,7 @@ export async function convertPdf(file, onProgress) {
   // "bytes is null" when encoding embedded rasters.
   const doc = await pdfjsLib.getDocument({
     data,
+    disableFontFace: true,
     fontExtraProperties: true,
     isOffscreenCanvasSupported: false,
   }).promise;
